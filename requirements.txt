@@ -1,4 +1,5 @@
 agent-detector==2.0.0
+alembic==1.20.1
 annotated-doc==0.0.5
 annotated-types==0.8.0
 anyio==4.15.1
@@ -26,6 +27,7 @@ httpx2==2.16.0
 idna==3.20
 itsdangerous==2.2.0
 Jinja2==3.1.6
+Mako==1.4.3
 markdown-it-py==4.2.0
 MarkupSafe==2.1.5
 mdurl==0.1.2
@@ -38,6 +40,8 @@ opentelemetry-proto==1.45.1
 opentelemetry-sdk==1.45.1
 opentelemetry-semantic-conventions==0.66b1
 protobuf==7.36.2
+psycopg==3.3.6
+psycopg-binary==3.3.6
 pydantic==2.14.1
 pydantic-extra-types==2.11.1
 pydantic-settings==2.16.1
