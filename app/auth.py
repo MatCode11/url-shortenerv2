@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import ApiKey, User
+from app.ratelimit import rate_limit_ip
 from app.schemas import ApiKeyCreate, ApiKeyCreated, ApiKeyOut, Token, UserCreate, UserOut
 from app.security import (
     DUMMY_HASH,
@@ -19,7 +20,13 @@ from app.security import (
 router = APIRouter()
 
 
-@router.post("/auth/register", response_model=UserOut, status_code=201, tags=["auth"])
+@router.post(
+    "/auth/register",
+    response_model=UserOut,
+    status_code=201,
+    tags=["auth"],
+    dependencies=[Depends(rate_limit_ip("register", 10, 3600))],
+)
 def register(payload: UserCreate, db: Session = Depends(get_db)):
     user = User(email=payload.email.lower(), password_hash=hash_password(payload.password))
     db.add(user)
@@ -31,7 +38,12 @@ def register(payload: UserCreate, db: Session = Depends(get_db)):
     return user
 
 
-@router.post("/auth/login", response_model=Token, tags=["auth"])
+@router.post(
+    "/auth/login",
+    response_model=Token,
+    tags=["auth"],
+    dependencies=[Depends(rate_limit_ip("login", 5, 60))],
+)
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     # OAuth2 forms call the email field "username".
     user = db.scalar(select(User).where(User.email == form.username.lower()))

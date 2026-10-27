@@ -8,9 +8,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import auth
+from app.cache import cache_link, get_cached_link
 from app.database import get_db
 from app.deps import get_current_user
 from app.models import Click, Link, User
+from app.ratelimit import rate_limit_user
 from app.schemas import DayCount, LinkCreate, LinkCreated, LinkOut, LinkStats, ReferrerCount
 
 app = FastAPI(title="URL Shortener API")
@@ -30,7 +32,12 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/links", response_model=LinkCreated, status_code=201)
+@app.post(
+    "/links",
+    response_model=LinkCreated,
+    status_code=201,
+    dependencies=[Depends(rate_limit_user("create_link", 60, 60))],
+)
 def create_link(
     payload: LinkCreate,
     request: Request,
@@ -102,15 +109,22 @@ def link_stats(
 # Keep this route last: "/{short_code}" matches almost any path.
 @app.get("/{short_code}")
 def redirect(short_code: str, request: Request, db: Session = Depends(get_db)):
-    link = db.scalar(select(Link).where(Link.short_code == short_code))
-    if link is None:
-        raise HTTPException(status_code=404, detail="Unknown short code")
+    cached = get_cached_link(short_code)
+    if cached:
+        link_id, url, cache_status = cached["id"], cached["url"], "HIT"
+    else:
+        link = db.scalar(select(Link).where(Link.short_code == short_code))
+        if link is None:
+            raise HTTPException(status_code=404, detail="Unknown short code")
+        link_id, url, cache_status = link.id, link.long_url, "MISS"
+        cache_link(short_code, link_id, url)
+
     db.add(
         Click(
-            link_id=link.id,
+            link_id=link_id,
             referrer=request.headers.get("referer"),
             user_agent=request.headers.get("user-agent", "")[:512] or None,
         )
     )
     db.commit()
-    return RedirectResponse(link.long_url, status_code=302)
+    return RedirectResponse(url, status_code=302, headers={"X-Cache": cache_status})

@@ -21,7 +21,7 @@ Built as a learning project and portfolio piece: APIs, databases, caching, backg
 - [x] **Stage 2: Postgres + migrations**
 - [x] **Stage 3: Click tracking + stats endpoint**
 - [x] **Stage 4: Auth.** Users, API keys, "my links"
-- [ ] **Stage 5: Redis cache + rate limiting**
+- [x] **Stage 5: Redis cache + rate limiting**
 - [ ] **Stage 6: Background worker for click logging**
 - [ ] **Stage 7: Tests, Docker, CI, deploy**
 - [ ] **Stage 8: Benchmarks + architecture diagram in this README**
