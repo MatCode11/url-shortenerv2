@@ -1,17 +1,20 @@
 import secrets
 import string
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import auth
 from app.database import get_db
-from app.models import Click, Link
-from app.schemas import DayCount, LinkCreate, LinkCreated, LinkStats, ReferrerCount
+from app.deps import get_current_user
+from app.models import Click, Link, User
+from app.schemas import DayCount, LinkCreate, LinkCreated, LinkOut, LinkStats, ReferrerCount
 
 app = FastAPI(title="URL Shortener API")
+app.include_router(auth.router)
 
 ALPHABET = string.ascii_letters + string.digits
 CODE_LENGTH = 6
@@ -28,9 +31,14 @@ def health():
 
 
 @app.post("/links", response_model=LinkCreated, status_code=201)
-def create_link(payload: LinkCreate, request: Request, db: Session = Depends(get_db)):
+def create_link(
+    payload: LinkCreate,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
     for _ in range(MAX_ATTEMPTS):
-        link = Link(short_code=generate_code(), long_url=str(payload.long_url))
+        link = Link(short_code=generate_code(), long_url=str(payload.long_url), owner_id=user.id)
         db.add(link)
         try:
             db.commit()
@@ -47,9 +55,22 @@ def create_link(payload: LinkCreate, request: Request, db: Session = Depends(get
     raise HTTPException(status_code=503, detail="Could not generate a unique code, try again")
 
 
+@app.get("/links", response_model=list[LinkOut])
+def list_links(
+    limit: int = Query(50, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = select(Link).where(Link.owner_id == user.id).order_by(Link.id.desc())
+    return db.scalars(query.limit(limit).offset(offset)).all()
+
+
 @app.get("/links/{short_code}/stats", response_model=LinkStats)
-def link_stats(short_code: str, db: Session = Depends(get_db)):
-    link = db.scalar(select(Link).where(Link.short_code == short_code))
+def link_stats(
+    short_code: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
+    link = db.scalar(select(Link).where(Link.short_code == short_code, Link.owner_id == user.id))
     if link is None:
         raise HTTPException(status_code=404, detail="Unknown short code")
 
