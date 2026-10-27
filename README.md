@@ -116,7 +116,7 @@ Edit `app/models.py`, then:
 
 ## Known limits / next steps
 
-- Not deployed anywhere yet; Docker Compose and CI have not been run end to end.
+- Not deployed anywhere yet, and Docker Compose has not been run (CI on GitHub Actions does pass).
 - Links cannot be edited or deleted. When that is added, the Redis cache entry must be invalidated.
 - No "top countries" analytics (needs an IP-geolocation lookup).
 - Behind a reverse proxy, rate limiting must read `X-Forwarded-For` instead of the socket address.
