@@ -9,13 +9,13 @@ Built as a learning project and portfolio piece: APIs, databases, caching, backg
 |---|---|---|
 | POST | `/links` | Create a short link from a long URL |
 | GET | `/{short_code}` | Redirect to the long URL (and record a click) |
-| GET | `/links/{short_code}/stats` | Click analytics for a link |
+| GET | `/links/{short_code}/stats` | Total clicks, clicks per day, top referrers |
 
 ## Roadmap
 
 - [x] **Stage 1: MVP.** Create link, redirect, SQLite
 - [x] **Stage 2: Postgres + migrations**
-- [ ] **Stage 3: Click tracking + stats endpoint**
+- [x] **Stage 3: Click tracking + stats endpoint**
 - [ ] **Stage 4: Auth.** Users, API keys, "my links"
 - [ ] **Stage 5: Redis cache + rate limiting**
 - [ ] **Stage 6: Background worker for click logging**
