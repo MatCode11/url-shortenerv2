@@ -13,7 +13,7 @@ Built as a learning project and portfolio piece: APIs, databases, caching, backg
 
 ## Roadmap
 
-- [ ] **Stage 1: MVP.** Create link, redirect, SQLite
+- [x] **Stage 1: MVP.** Create link, redirect, SQLite
 - [ ] **Stage 2: Postgres + migrations**
 - [ ] **Stage 3: Click tracking + stats endpoint**
 - [ ] **Stage 4: Auth.** Users, API keys, "my links"
@@ -24,7 +24,7 @@ Built as a learning project and portfolio piece: APIs, databases, caching, backg
 
 ## Stage 1 checklist
 
-- [ ] `Link` model: `id`, `short_code` (unique, indexed), `long_url`, `created_at`
-- [ ] `POST /links` validates the URL, generates a unique code, returns 201
-- [ ] `GET /{short_code}` returns a 302 redirect, or 404 if unknown
-- [ ] Bad input returns 400/422 with a clear message, never a 500
+- [x] `Link` model: `id`, `short_code` (unique, indexed), `long_url`, `created_at`
+- [x] `POST /links` validates the URL, generates a unique code, returns 201
+- [x] `GET /{short_code}` returns a 302 redirect, or 404 if unknown
+- [x] Bad input returns 400/422 with a clear message, never a 500
