@@ -82,7 +82,7 @@ docker compose up --build
 ```
 
 Starts Postgres, Redis, runs migrations, then the API (port 8000) and the worker.
-Tested locally with Docker 29.9.2: the stack builds and starts, and redirects, the worker (including clicks queued while it was stopped), link edit and delete, and the login rate limit work. CI does not run the Compose setup.
+Tested locally with Docker 29.9.2: the stack builds and starts, and redirects, the worker (including clicks queued while it was stopped), link edit and delete, and the login rate limit work. CI also builds the stack and runs `scripts/smoke_test.py` against it (health, sign-up, login, link creation, redirect and the worker). The script creates a throwaway account, so only point it at a test stack.
 
 ## Tests
 
@@ -92,7 +92,7 @@ createdb url_shortener_test          # a separate database; tests wipe it
 .venv/bin/python -m pytest -q
 ```
 
-Tests cover auth, ownership isolation, API keys, validation, link edits and deletes, redirects, caching, rate limits, the click queue and worker, and the Redis-down fallbacks. Tests build the schema with the real migrations, and refuse to run against a database not named `*_test` or Redis db 0. CI (`.github/workflows/ci.yml`) runs them against Postgres and Redis service containers.
+Tests cover auth, ownership isolation, API keys, validation, link edits and deletes, redirects, caching, rate limits, the click queue and worker, and the Redis-down fallbacks. Tests build the schema with the real migrations, and refuse to run against a database not named `*_test` or Redis db 0. CI (`.github/workflows/ci.yml`) runs them against Postgres and Redis service containers, and smoke tests the Compose setup in a second job.
 
 ## Changing the database schema
 

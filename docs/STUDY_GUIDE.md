@@ -474,7 +474,7 @@ Key details:
 | Docker | "It works on my machine" stops mattering. The environment is part of the code. |
 | CI | The checklist runs even when you forget. Broken code is caught before it merges. |
 
-**Note:** the Compose setup has been tested locally: all services start, and redirects and the worker work. CI runs the tests but does not run Compose.
+**Note:** the Compose setup has been tested locally: all services start, and redirects and the worker work. CI runs the tests, and a second job starts the Compose stack and runs `scripts/smoke_test.py` against it.
 
 ### Try it
 
