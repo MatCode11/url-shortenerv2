@@ -52,3 +52,11 @@ def test_other_users_stats_look_like_404(client, make_user, make_link):
     code = make_link(a)
     assert client.get(f"/links/{code}/stats", headers=a).status_code == 200
     assert client.get(f"/links/{code}/stats", headers=b).status_code == 404
+
+
+def test_overlong_url_rejected(client, make_user):
+    headers = make_user()
+    prefix = "https://example.com/"
+    fits = prefix + "a" * (2048 - len(prefix))
+    assert client.post("/links", json={"long_url": fits}, headers=headers).status_code == 201
+    assert client.post("/links", json={"long_url": fits + "a"}, headers=headers).status_code == 422

@@ -70,3 +70,24 @@ def test_stats_for_link_without_clicks(client, make_user, make_link):
     code = make_link(headers)
     s = stats(client, headers, code)
     assert s["total_clicks"] == 0 and s["clicks_per_day"] == [] and s["top_referrers"] == []
+
+
+def test_overlong_referrer_is_truncated(client, make_user, make_link):
+    headers = make_user()
+    code = make_link(headers)
+    client.get(f"/{code}", follow_redirects=False, headers={"referer": "https://x.com/" + "a" * 3000})
+    run_worker_once()
+    assert len(stats(client, headers, code)["top_referrers"][0]["referrer"]) == 2048
+
+
+def test_worker_drops_oversized_value_without_blocking(client, make_user, make_link):
+    headers = make_user()
+    code = make_link(headers)
+    client.get(f"/{code}", follow_redirects=False)
+    redis_client.xadd(
+        CLICK_STREAM,
+        {"link_id": 1, "clicked_at": "2026-01-01T00:00:00+00:00", "referrer": "a" * 3000, "user_agent": ""},
+    )
+    run_worker_once()
+    assert redis_client.xlen(CLICK_STREAM) == 0
+    assert stats(client, headers, code)["total_clicks"] == 1

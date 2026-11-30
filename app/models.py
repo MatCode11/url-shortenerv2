@@ -5,6 +5,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
 
+MAX_URL_LENGTH = 2048  # column size for destination URLs and referrers
+
 
 class User(Base):
     __tablename__ = "users"
@@ -34,7 +36,7 @@ class Link(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     short_code: Mapped[str] = mapped_column(String(10), unique=True, index=True)
-    long_url: Mapped[str] = mapped_column(String(2048))
+    long_url: Mapped[str] = mapped_column(String(MAX_URL_LENGTH))
     owner_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
@@ -54,5 +56,5 @@ class Click(Base):
     clicked_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc), index=True
     )
-    referrer: Mapped[str | None] = mapped_column(String(2048))
+    referrer: Mapped[str | None] = mapped_column(String(MAX_URL_LENGTH))
     user_agent: Mapped[str | None] = mapped_column(String(512))

@@ -12,7 +12,7 @@ from app.cache import cache_link, get_cached_link
 from app.clicks import record_click
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Click, Link, User
+from app.models import MAX_URL_LENGTH, Click, Link, User
 from app.ratelimit import rate_limit_user
 from app.schemas import DayCount, LinkCreate, LinkCreated, LinkOut, LinkStats, ReferrerCount
 
@@ -123,7 +123,7 @@ def redirect(short_code: str, request: Request, db: Session = Depends(get_db)):
     record_click(
         db,
         link_id,
-        referrer=request.headers.get("referer"),
+        referrer=request.headers.get("referer", "")[:MAX_URL_LENGTH] or None,
         user_agent=request.headers.get("user-agent", "")[:512] or None,
     )
     return RedirectResponse(url, status_code=302, headers={"X-Cache": cache_status})

@@ -10,7 +10,7 @@ from datetime import datetime
 
 import redis
 from sqlalchemy import insert
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import DataError, IntegrityError
 
 from app.clicks import CLICK_STREAM
 from app.config import settings
@@ -42,7 +42,7 @@ def write_batch(rows: list[dict]) -> int:
             db.execute(insert(Click), rows)
             db.commit()
             return len(rows)
-        except IntegrityError:
+        except (IntegrityError, DataError):
             db.rollback()
 
     saved = 0
@@ -52,9 +52,10 @@ def write_batch(rows: list[dict]) -> int:
                 db.execute(insert(Click), [row])
                 db.commit()
                 saved += 1
-            except IntegrityError:
+            except (IntegrityError, DataError) as e:
                 db.rollback()
-                log.warning("dropping click for missing link_id=%s", row["link_id"])
+                # e.g. the link no longer exists, or a value doesn't fit its column
+                log.warning("dropping bad click for link_id=%s: %s", row["link_id"], type(e).__name__)
     return saved
 
 

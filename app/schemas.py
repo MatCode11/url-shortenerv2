@@ -1,10 +1,20 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, HttpUrl, field_validator
+
+from app.models import MAX_URL_LENGTH
 
 
 class LinkCreate(BaseModel):
     long_url: HttpUrl
+
+    @field_validator("long_url")
+    @classmethod
+    def fits_column(cls, url: HttpUrl) -> HttpUrl:
+        # Measure the normalised URL, which is what gets stored (it can be longer than the input).
+        if len(str(url)) > MAX_URL_LENGTH:
+            raise ValueError(f"URL must be at most {MAX_URL_LENGTH} characters")
+        return url
 
 
 class LinkOut(BaseModel):
