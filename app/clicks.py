@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import redis
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.cache import redis_client
@@ -27,4 +28,7 @@ def record_click(db: Session, link_id: int, referrer: str | None, user_agent: st
         )
     except redis.RedisError:
         db.add(Click(link_id=link_id, clicked_at=clicked_at, referrer=referrer, user_agent=user_agent))
-        db.commit()
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()  # the link was deleted meanwhile; the redirect must still succeed

@@ -60,3 +60,41 @@ def test_overlong_url_rejected(client, make_user):
     fits = prefix + "a" * (2048 - len(prefix))
     assert client.post("/links", json={"long_url": fits}, headers=headers).status_code == 201
     assert client.post("/links", json={"long_url": fits + "a"}, headers=headers).status_code == 422
+
+
+def test_update_link_changes_cached_redirect(client, make_user, make_link):
+    headers = make_user()
+    code = make_link(headers, "https://example.com/old")
+    client.get(f"/{code}", follow_redirects=False)  # now cached
+
+    r = client.patch(f"/links/{code}", json={"long_url": "https://example.com/new"}, headers=headers)
+    assert r.status_code == 200
+    assert r.json()["long_url"] == "https://example.com/new"
+    redirected = client.get(f"/{code}", follow_redirects=False)
+    assert redirected.headers["location"] == "https://example.com/new"
+
+    bad = client.patch(f"/links/{code}", json={"long_url": "banana"}, headers=headers)
+    assert bad.status_code == 422
+
+
+def test_delete_link_stops_cached_redirect(client, make_user, make_link):
+    headers = make_user()
+    code = make_link(headers)
+    client.get(f"/{code}", follow_redirects=False)  # now cached
+
+    assert client.delete(f"/links/{code}", headers=headers).status_code == 204
+    assert client.get(f"/{code}", follow_redirects=False).status_code == 404
+    assert client.get("/links", headers=headers).json() == []
+
+
+def test_only_owner_can_edit_or_delete(client, make_user, make_link):
+    a, b = make_user("a@example.com"), make_user("b@example.com")
+    code = make_link(a, "https://example.com/mine")
+    body = {"long_url": "https://example.com/stolen"}
+
+    assert client.patch(f"/links/{code}", json=body, headers=b).status_code == 404
+    assert client.delete(f"/links/{code}", headers=b).status_code == 404
+    assert client.patch(f"/links/{code}", json=body).status_code == 401
+    assert client.delete(f"/links/{code}").status_code == 401
+    redirected = client.get(f"/{code}", follow_redirects=False)
+    assert redirected.headers["location"] == "https://example.com/mine"
