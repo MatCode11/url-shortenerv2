@@ -21,6 +21,9 @@ GROUP = "click-writers"
 CONSUMER = f"worker-{os.getpid()}"
 BATCH_SIZE = 200
 BLOCK_MS = 2000
+# A batch takes well under a second, so a click unacknowledged this long was abandoned.
+CLAIM_IDLE_MS = 60_000
+CLAIM_EVERY_S = 30
 
 log = logging.getLogger("worker")
 running = True
@@ -67,6 +70,23 @@ def process(r: redis.Redis, entries: list) -> None:
     log.info("processed %d clicks", len(ids))
 
 
+def reclaim(r: redis.Redis, min_idle_ms: int = CLAIM_IDLE_MS) -> int:
+    """Take over and save clicks that another worker read but never acknowledged.
+
+    Every restart gets a new consumer name, so reading our own pending list is not enough.
+    """
+    cursor, claimed = "0-0", 0
+    while True:
+        cursor, entries = r.xautoclaim(
+            CLICK_STREAM, GROUP, CONSUMER, min_idle_ms, start_id=cursor, count=BATCH_SIZE
+        )[:2]
+        if entries:
+            process(r, entries)
+            claimed += len(entries)
+        if cursor == "0-0":
+            return claimed
+
+
 def ensure_group(r: redis.Redis) -> None:
     try:
         r.xgroup_create(CLICK_STREAM, GROUP, id="0", mkstream=True)
@@ -86,13 +106,17 @@ def run() -> None:
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
 
-    # Clicks a crashed worker read but never acknowledged are re-delivered first ("0"),
-    # then we switch to new messages (">").
+    # Our own unacknowledged clicks are re-delivered first ("0"), e.g. after a lost connection,
+    # then we switch to new messages (">"). Clicks left by a crashed worker come via reclaim().
     next_id = "0"
+    next_claim = 0.0
     log.info("worker %s started", CONSUMER)
     while running:
         try:
             ensure_group(r)
+            if time.monotonic() >= next_claim:
+                reclaim(r)
+                next_claim = time.monotonic() + CLAIM_EVERY_S
             response = r.xreadgroup(GROUP, CONSUMER, {CLICK_STREAM: next_id}, count=BATCH_SIZE, block=BLOCK_MS)
             entries = response[0][1] if response else []
             if next_id == "0" and not entries:

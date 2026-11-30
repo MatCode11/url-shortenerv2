@@ -3,7 +3,7 @@ import redis
 from app.cache import redis_client
 from app.clicks import CLICK_STREAM
 from app.config import settings
-from app.worker import GROUP, ensure_group, process
+from app.worker import GROUP, ensure_group, process, reclaim
 
 
 def run_worker_once() -> None:
@@ -89,5 +89,18 @@ def test_worker_drops_oversized_value_without_blocking(client, make_user, make_l
         {"link_id": 1, "clicked_at": "2026-01-01T00:00:00+00:00", "referrer": "a" * 3000, "user_agent": ""},
     )
     run_worker_once()
+    assert redis_client.xlen(CLICK_STREAM) == 0
+    assert stats(client, headers, code)["total_clicks"] == 1
+
+
+def test_clicks_abandoned_by_crashed_worker_are_reclaimed(client, make_user, make_link):
+    headers = make_user()
+    code = make_link(headers)
+    client.get(f"/{code}", follow_redirects=False)
+    ensure_group(redis_client)
+    redis_client.xreadgroup(GROUP, "crashed-worker", {CLICK_STREAM: ">"})  # read, never acknowledged
+
+    assert reclaim(redis_client) == 0  # too recent: its owner may still be working on it
+    assert reclaim(redis_client, min_idle_ms=0) == 1
     assert redis_client.xlen(CLICK_STREAM) == 0
     assert stats(client, headers, code)["total_clicks"] == 1
