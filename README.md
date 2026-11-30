@@ -35,7 +35,7 @@ If Redis is unavailable the API still works: lookups go to Postgres, clicks are 
 | PATCH / DELETE | `/links/{short_code}` | Change the destination, or delete the link and its clicks (owner only) |
 | GET | `/links/{short_code}/stats` | Total clicks, clicks per day, top referrers (owner only) |
 | GET | `/{short_code}` | Public redirect (302) |
-| GET | `/health` | Health check |
+| GET | `/health` | Checks Postgres and Redis. 503 if Postgres is down; 200 with `"degraded"` if only Redis is down |
 
 Authenticate with `Authorization: Bearer <jwt>` (from `/auth/login`) or `X-API-Key: sk_...` (from `/api-keys`).
 

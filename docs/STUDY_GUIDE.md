@@ -57,6 +57,7 @@ This is the most important thing to understand. Everything else in the project e
 | `app/config.py` | Reads settings and secrets from `.env` |
 | `app/auth.py`, `app/deps.py`, `app/security.py` | Accounts, login, API keys, "who is calling?" |
 | `app/cache.py`, `app/ratelimit.py` | Redis: the cache and the bouncer |
+| `app/health.py` | `GET /health`: reports whether Postgres and Redis are reachable |
 | `app/clicks.py`, `app/worker.py` | The click queue: the part that puts notes on it, and the part that empties it |
 | `migrations/` | Version history of the database structure |
 | `tests/` | Automatic checks that the above works |
@@ -443,7 +444,7 @@ Key details:
 
 ### What
 
-- **32 automatic tests** covering signup, login, ownership, link edits and deletes, worker crash recovery, API keys, validation, redirects, cache, rate limits, the click queue and worker, and the "Redis is down" cases.
+- **35 automatic tests** covering signup, login, ownership, link edits and deletes, worker crash recovery, the health check, API keys, validation, redirects, cache, rate limits, the click queue and worker, and the "Redis is down" cases.
 - A **Dockerfile** and **docker-compose.yml** to run the whole stack with one command.
 - A **GitHub Actions** workflow that runs the tests on every push. It passes.
 

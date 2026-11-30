@@ -7,7 +7,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app import auth
+from app import auth, health
 from app.cache import cache_link, forget_link, get_cached_link
 from app.clicks import record_click
 from app.database import get_db
@@ -18,6 +18,7 @@ from app.schemas import DayCount, LinkCreate, LinkCreated, LinkOut, LinkStats, R
 
 app = FastAPI(title="URL Shortener API")
 app.include_router(auth.router)
+app.include_router(health.router)
 
 ALPHABET = string.ascii_letters + string.digits
 CODE_LENGTH = 6
@@ -26,11 +27,6 @@ MAX_ATTEMPTS = 5
 
 def generate_code() -> str:
     return "".join(secrets.choice(ALPHABET) for _ in range(CODE_LENGTH))
-
-
-@app.get("/health")
-def health():
-    return {"status": "ok"}
 
 
 @app.post(
