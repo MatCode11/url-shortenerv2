@@ -8,11 +8,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import auth
-from app.cache import cache_link, get_cached_link
+from app.cache import cache_link, forget_link, get_cached_link
 from app.clicks import record_click
 from app.database import get_db
 from app.deps import get_current_user
-from app.models import Click, Link, User
+from app.models import MAX_URL_LENGTH, Click, Link, User
 from app.ratelimit import rate_limit_user
 from app.schemas import DayCount, LinkCreate, LinkCreated, LinkOut, LinkStats, ReferrerCount
 
@@ -74,13 +74,36 @@ def list_links(
     return db.scalars(query.limit(limit).offset(offset)).all()
 
 
-@app.get("/links/{short_code}/stats", response_model=LinkStats)
-def link_stats(
+def get_own_link(
     short_code: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)
-):
+) -> Link:
+    # Someone else's link is a 404, so its existence is not revealed.
     link = db.scalar(select(Link).where(Link.short_code == short_code, Link.owner_id == user.id))
     if link is None:
         raise HTTPException(status_code=404, detail="Unknown short code")
+    return link
+
+
+@app.patch("/links/{short_code}", response_model=LinkOut)
+def update_link(
+    payload: LinkCreate, link: Link = Depends(get_own_link), db: Session = Depends(get_db)
+):
+    link.long_url = str(payload.long_url)
+    db.commit()
+    forget_link(link.short_code)  # after commit, so a new lookup can't re-cache the old URL
+    return link
+
+
+@app.delete("/links/{short_code}", status_code=204)
+def delete_link(link: Link = Depends(get_own_link), db: Session = Depends(get_db)):
+    short_code = link.short_code
+    db.delete(link)  # its clicks go too (ON DELETE CASCADE)
+    db.commit()
+    forget_link(short_code)
+
+
+@app.get("/links/{short_code}/stats", response_model=LinkStats)
+def link_stats(link: Link = Depends(get_own_link), db: Session = Depends(get_db)):
 
     total = db.scalar(select(func.count(Click.id)).where(Click.link_id == link.id))
 
@@ -123,7 +146,7 @@ def redirect(short_code: str, request: Request, db: Session = Depends(get_db)):
     record_click(
         db,
         link_id,
-        referrer=request.headers.get("referer"),
+        referrer=request.headers.get("referer", "")[:MAX_URL_LENGTH] or None,
         user_agent=request.headers.get("user-agent", "")[:512] or None,
     )
     return RedirectResponse(url, status_code=302, headers={"X-Cache": cache_status})

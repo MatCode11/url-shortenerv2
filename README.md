@@ -18,7 +18,7 @@ flowchart TD
 
 1. Look the code up in Redis. On a miss, read Postgres and cache the result for an hour.
 2. Push a click event onto a Redis stream and return the `302` immediately.
-3. The worker reads the stream, inserts clicks into Postgres in batches, and acknowledges them only after they are saved.
+3. The worker reads the stream, inserts clicks into Postgres in batches, and acknowledges them only after they are saved. Clicks left unacknowledged by a crashed worker are reclaimed after about a minute.
 
 If Redis is unavailable the API still works: lookups go to Postgres, clicks are written directly, and rate limiting is skipped.
 
@@ -32,6 +32,7 @@ If Redis is unavailable the API still works: lookups go to Postgres, clicks are 
 | POST / GET / DELETE | `/api-keys` | Create, list, revoke API keys |
 | POST | `/links` | Create a short link (auth required) |
 | GET | `/links` | List your links (`limit`, `offset`) |
+| PATCH / DELETE | `/links/{short_code}` | Change the destination, or delete the link and its clicks (owner only) |
 | GET | `/links/{short_code}/stats` | Total clicks, clicks per day, top referrers (owner only) |
 | GET | `/{short_code}` | Public redirect (302) |
 | GET | `/health` | Health check |
@@ -81,7 +82,7 @@ docker compose up --build
 ```
 
 Starts Postgres, Redis, runs migrations, then the API (port 8000) and the worker.
-**Note:** the Docker files were written but not run on the machine this was built on (Docker was not installed), so treat them as untested.
+Tested locally with Docker 29.9.2: the stack builds and starts, and redirects, the worker (including clicks queued while it was stopped), link edit and delete, and the login rate limit work. CI does not run the Compose setup.
 
 ## Tests
 
@@ -91,7 +92,7 @@ createdb url_shortener_test          # a separate database; tests wipe it
 .venv/bin/python -m pytest -q
 ```
 
-25 tests cover auth, ownership isolation, API keys, validation, redirects, caching, rate limits, the click queue and worker, and the Redis-down fallbacks. Tests build the schema with the real migrations, and refuse to run against a database not named `*_test` or Redis db 0. CI (`.github/workflows/ci.yml`) runs them against Postgres and Redis service containers.
+Tests cover auth, ownership isolation, API keys, validation, link edits and deletes, redirects, caching, rate limits, the click queue and worker, and the Redis-down fallbacks. Tests build the schema with the real migrations, and refuse to run against a database not named `*_test` or Redis db 0. CI (`.github/workflows/ci.yml`) runs them against Postgres and Redis service containers.
 
 ## Changing the database schema
 
@@ -116,7 +117,7 @@ Edit `app/models.py`, then:
 
 ## Known limits / next steps
 
-- Not deployed anywhere yet, and Docker Compose has not been run (CI on GitHub Actions does pass).
-- Links cannot be edited or deleted. When that is added, the Redis cache entry must be invalidated.
+- Not deployed anywhere yet.
+- Editing or deleting a link clears its Redis entry. If Redis is unreachable at that moment, or a redirect reads the old row just before the change and caches it just after, the old destination can be served for up to an hour (the cache TTL).
 - No "top countries" analytics (needs an IP-geolocation lookup).
-- Behind a reverse proxy, rate limiting must read `X-Forwarded-For` instead of the socket address.
+- Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the proxy's address so uvicorn takes the client IP from `X-Forwarded-For`. Otherwise all users share the per-IP rate limits.

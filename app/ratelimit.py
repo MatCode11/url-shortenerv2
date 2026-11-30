@@ -26,7 +26,8 @@ def _hit(key: str, limit: int, window: int) -> None:
 
 def rate_limit_ip(scope: str, limit: int, window: int):
     def dependency(request: Request) -> None:
-        # Behind a reverse proxy this must read X-Forwarded-For instead.
+        # Behind a reverse proxy, set FORWARDED_ALLOW_IPS to the proxy's address so uvicorn
+        # fills request.client from X-Forwarded-For. Never trust that header from just anyone.
         ip = request.client.host if request.client else "unknown"
         _hit(f"rl:{scope}:ip:{ip}", limit, window)
 
