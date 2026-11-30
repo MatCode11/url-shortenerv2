@@ -82,7 +82,7 @@ docker compose up --build
 ```
 
 Starts Postgres, Redis, runs migrations, then the API (port 8000) and the worker.
-**Note:** the Docker files were written but not run on the machine this was built on (Docker was not installed), so treat them as untested.
+Tested locally with Docker 29.9.2: the stack builds and starts, and redirects, the worker (including clicks queued while it was stopped), link edit and delete, and the login rate limit work. CI does not run the Compose setup.
 
 ## Tests
 
@@ -117,7 +117,7 @@ Edit `app/models.py`, then:
 
 ## Known limits / next steps
 
-- Not deployed anywhere yet, and Docker Compose has not been run (CI on GitHub Actions does pass).
+- Not deployed anywhere yet.
 - Editing or deleting a link clears its Redis entry. If Redis is unreachable at that moment, or a redirect reads the old row just before the change and caches it just after, the old destination can be served for up to an hour (the cache TTL).
 - No "top countries" analytics (needs an IP-geolocation lookup).
 - Behind a reverse proxy, set `FORWARDED_ALLOW_IPS` to the proxy's address so uvicorn takes the client IP from `X-Forwarded-For`. Otherwise all users share the per-IP rate limits.
