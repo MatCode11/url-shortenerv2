@@ -4,3 +4,10 @@ __pycache__/
 *.db
 .DS_Store
 .env
+
+# Local assistant context files (kept on disk, never committed)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.claudeignore
+.mcp.json
